@@ -1,36 +1,26 @@
 import os
+from urllib.parse import unquote, urljoin, urlsplit
 
-from .util import is_doc, normalize_href
 
-# normalize href to #foo/bar/section:id
+# Resolve page links before adding the combined PDF destination namespace.
 def transform_href(href: str, rel_url: str):
-    head, tail = os.path.split(href)
+    link = urlsplit(href)
+    if link.scheme or link.netloc:
+        return href
 
-    num_hashtags = tail.count('#')
+    if link.path and not (
+        link.path.endswith('/')
+        or link.path.lower().endswith(('.html', '.htm'))
+        or link.path in ('.', '..')
+    ):
+        # Keep downloads, images, and other non-page links unchanged.
+        return href
 
-    if tail.startswith('#'):
-        head, section = os.path.split(rel_url)
-        section = os.path.splitext(section)[0]
-        id = tail[1:]
-    elif num_hashtags is 1:
-        section, ext = tuple(os.path.splitext(tail))
-        id = str.split(ext, '#')[1]
-        
-        if head == '..':
-            href = normalize_href(href, rel_url)
-            return '#{}:{}'.format(href, id)
+    source_url = '/' + rel_url.lstrip('/')
+    target_url = urlsplit(urljoin(source_url, href))
+    target_page = target_url.path.lstrip('/')
+    return '#' + transform_id(unquote(link.fragment), target_page)
 
-    elif num_hashtags is 0:
-        if not is_doc(href):
-            return href
-
-        href = normalize_href(href, rel_url)
-        return '#{}:'.format(href)
-
-    if head != '':
-        head += '/'
-
-    return '#{}{}:{}'.format(head, section, id)
 
 # normalize id to foo/bar/section:id
 def transform_id(id: str, rel_url: str):

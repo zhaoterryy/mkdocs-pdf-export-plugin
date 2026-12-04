@@ -7,7 +7,7 @@ matrix:
       sudo: required
       dist: xenial
 
-script: true
+script: python -m unittest discover -s tests -v
 
 branches:
   only:
